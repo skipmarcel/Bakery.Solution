@@ -1,4 +1,6 @@
+using Bakery.Api.Security;
 using Bakery.Infrastructure.Data;
+using Microsoft.AspNetCore.Authorization;
 using Bakery.Infrastructure.Pim;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -16,10 +18,10 @@ public record SyncRunResponse(
 }
 
 /// <summary>
-/// Admin endpoints for the PIM product sync.
-/// NOTE: unauthenticated for this demo; a real deployment would require an admin role.
+/// Admin endpoints for the PIM product sync. All require the admin API key.
 /// </summary>
 [ApiController]
+[Authorize(Policy = ApiKeyAuthenticationHandler.AdminPolicy)]
 [Route("api/admin/pim-sync")]
 public class PimSyncController(ProductSyncService sync, BakeryDbContext db) : ControllerBase
 {

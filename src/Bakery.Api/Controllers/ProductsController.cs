@@ -1,4 +1,6 @@
 using Bakery.Api.Contracts;
+using Bakery.Api.Security;
+using Microsoft.AspNetCore.Authorization;
 using Bakery.Core.Products;
 using Bakery.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
@@ -9,6 +11,7 @@ namespace Bakery.Api.Controllers;
 /// <summary>
 /// REST endpoints for the product catalog. Products are addressed by SKU, the
 /// identifier other systems (like a PIM) share, rather than by database Id.
+/// Reading is public; creating, changing and deleting need the admin API key.
 /// </summary>
 [ApiController]
 [Route("api/products")]
@@ -30,6 +33,7 @@ public class ProductsController(BakeryDbContext db) : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = ApiKeyAuthenticationHandler.AdminPolicy)]
     public async Task<ActionResult<ProductResponse>> Create(UpsertProductRequest request, CancellationToken ct)
     {
         if (await FindAsync(request.Sku, ct) is not null)
@@ -44,6 +48,7 @@ public class ProductsController(BakeryDbContext db) : ControllerBase
     }
 
     [HttpPut("{sku}")]
+    [Authorize(Policy = ApiKeyAuthenticationHandler.AdminPolicy)]
     public async Task<ActionResult<ProductResponse>> Update(string sku, UpsertProductRequest request, CancellationToken ct)
     {
         var product = await FindAsync(sku, ct);
@@ -55,6 +60,7 @@ public class ProductsController(BakeryDbContext db) : ControllerBase
     }
 
     [HttpDelete("{sku}")]
+    [Authorize(Policy = ApiKeyAuthenticationHandler.AdminPolicy)]
     public async Task<IActionResult> Delete(string sku, CancellationToken ct)
     {
         var product = await FindAsync(sku, ct);

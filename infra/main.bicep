@@ -26,6 +26,10 @@ param sqlAdminLogin string = 'bakeryadmin'
 @secure()
 param sqlAdminPassword string
 
+@description('Admin API key (X-Api-Key header) for product changes and PIM sync. Passed in at deploy time.')
+@secure()
+param adminApiKey string
+
 // Names: SQL server names must be globally unique, so add a short hash of the resource group.
 var suffix = uniqueString(resourceGroup().id)
 // The SQL server's region is part of its hash: a failed create can reserve a name in one region for a while.
@@ -172,6 +176,7 @@ resource bakeryApi 'Microsoft.App/containerApps@2024-03-01' = {
       }
       secrets: [
         { name: 'sql-connection-string', value: sqlConnectionString }
+        { name: 'admin-api-key', value: adminApiKey }
       ]
     }
     template: {
@@ -185,6 +190,7 @@ resource bakeryApi 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'Database__MigrateOnStartup', value: 'true' }
             { name: 'ConnectionStrings__Bakery', secretRef: 'sql-connection-string' }
             { name: 'ApiDocs__Enabled', value: 'true' }
+            { name: 'AdminApi__Key', secretRef: 'admin-api-key' }
             { name: 'ASPNETCORE_FORWARDEDHEADERS_ENABLED', value: 'true' } // trust Azure's HTTPS front end
             { name: 'Services__Coin__BaseUrl', value: 'http://coin-api' }
             { name: 'Pim__BaseUrl', value: 'http://mock-pim' }

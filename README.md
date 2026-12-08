@@ -18,7 +18,8 @@ An ASP.NET Core (.NET 10) Web API for a small bakery: product catalog, promotion
 | **SOLID / Strategy pattern** | [`Pricing/`](src/Bakery.Core/Pricing): new promotions are new classes; the engine never changes |
 | **Entity Framework Core**: Fluent configuration, relationships, migrations | [`Data/`](src/Bakery.Infrastructure/Data) |
 | **Defensive programming**: guard clauses, validated config, consistent HTTP errors | [`Guard.cs`](src/Bakery.Core/Guard.cs), [`DomainExceptionHandler.cs`](src/Bakery.Api/ErrorHandling/DomainExceptionHandler.cs) |
-| **Tests** | [`tests/Bakery.Tests`](tests/Bakery.Tests): 39 MSTest tests, including sync tests against in-memory SQLite |
+| **Tests** | [`tests/Bakery.Tests`](tests/Bakery.Tests): 48 MSTest tests, including sync tests against SQLite and API tests that boot the real app with `WebApplicationFactory` |
+| **API security** | [`ApiKeyAuthenticationHandler.cs`](src/Bakery.Api/Security/ApiKeyAuthenticationHandler.cs): constant-time key check, fails closed |
 | **Docker, CI/CD and Azure** | [`Dockerfile`](src/Bakery.Api/Dockerfile), [`compose.yaml`](compose.yaml), [`ci.yml`](.github/workflows/ci.yml), [`infra/main.bicep`](infra/main.bicep) |
 
 ## Architecture
@@ -111,30 +112,33 @@ flowchart LR
     bakery --> sql[(Azure SQL<br/>free offer)]
 ```
 
-- **Pipeline:** every push runs the tests. A merge to `main` builds Docker images, publishes them to GitHub Container Registry, and rolls them out to Azure.
+- **Pipeline:** every push runs the tests. A merge to `main` builds Docker images, publishes them to GitHub Container Registry, and rolls them out to Azure. GitHub signs in to Azure with OpenID Connect, so no Azure password is stored in GitHub, and only the `main` branch may deploy.
 - **Network:** only `bakery-api` is reachable from the internet. `coin-api` and `mock-pim` accept traffic only from inside the environment.
 - **Cost:** the apps scale to zero when idle, and the database auto-pauses at its free monthly limit instead of billing.
 - **Health checks:** the platform's liveness probe (`/health/live`) never touches the database, so it doesn't keep the serverless database awake. `/health/ready` checks the database on demand.
 
 ## API
 
-| Method | Route | Description |
-|---|---|---|
-| `GET` | `/api/products` | List the catalog |
-| `GET` | `/api/products/{sku}` | Get one product |
-| `POST` | `/api/products` | Create a product (`409` if the SKU exists) |
-| `PUT` | `/api/products/{sku}` | Update a product |
-| `DELETE` | `/api/products/{sku}` | Delete a product |
-| `POST` | `/api/orders/quote` | Price a cart without saving it |
-| `POST` | `/api/orders` | Place an order |
-| `GET` | `/api/orders/{id}` | Get an order with its lines |
-| `POST` | `/api/orders/{id}/payments` | Pay cash; returns change from the Coin service |
-| `POST` | `/api/admin/pim-sync?full=true` | Sync products from the PIM (`full=false` for changes only) |
-| `GET` | `/api/admin/pim-sync/runs` | Recent sync runs and their issues |
+| Method | Route | Description | Key |
+|---|---|---|---|
+| `GET` | `/api/products` | List the catalog | |
+| `GET` | `/api/products/{sku}` | Get one product | |
+| `POST` | `/api/products` | Create a product (`409` if the SKU exists) | 🔑 |
+| `PUT` | `/api/products/{sku}` | Update a product | 🔑 |
+| `DELETE` | `/api/products/{sku}` | Delete a product | 🔑 |
+| `POST` | `/api/orders/quote` | Price a cart without saving it | |
+| `POST` | `/api/orders` | Place an order | |
+| `GET` | `/api/orders/{id}` | Get an order with its lines | |
+| `POST` | `/api/orders/{id}/payments` | Pay cash; returns change from the Coin service | |
+| `POST` | `/api/admin/pim-sync?full=true` | Sync products from the PIM (`full=false` for changes only) | 🔑 |
+| `GET` | `/api/admin/pim-sync/runs` | Recent sync runs and their issues | 🔑 |
+
+🔑 = requires the admin API key in an `X-Api-Key` header. Browsing, quoting, ordering and paying are open, so anyone can try the live demo; changing the catalog and running syncs are not. Locally the key is `local-admin-key` (see `appsettings.Development.json`).
 
 Errors use the standard [ProblemDetails](https://www.rfc-editor.org/rfc/rfc9457) JSON format:
 
 - `400` for invalid input
+- `401` when an admin endpoint is called without a valid API key
 - `404` when something isn't found
 - `409` for conflicts: duplicate SKU, order already paid, or a sync already running
 - `503` when a downstream service is unavailable
@@ -183,6 +187,7 @@ A background worker can run the incremental sync on a schedule (`Pim:SyncInterva
 - **Money** is `decimal` everywhere, with `decimal(10,2)` columns. Order lines store a snapshot of price and discount at checkout, so later price changes never alter past orders.
 - **Configuration is validated at startup** with the Options pattern. A bad promotion or a missing PIM secret stops the app with a clear message instead of failing on the first request.
 - **Secrets:** `appsettings.json` holds no secrets. The development values in `appsettings.Development.json` are only for the local mock PIM. In Azure, the database connection string is a Container Apps secret, supplied at deploy time and never committed.
+- **Admin API key:** checked by a custom ASP.NET Core authentication handler and applied per endpoint with `[Authorize]`. Keys are compared in constant time, and if no key is configured the protected endpoints reject everyone (fail closed). In Azure the key is a Container Apps secret.
 - **Controllers vs. minimal APIs:** this project uses MVC controllers; the Coin service uses minimal APIs, so both styles are shown.
 
 ## Limitations and roadmap
@@ -190,7 +195,8 @@ A background worker can run the incremental sync on a schedule (`Pim:SyncInterva
 - [x] SQL Server in Docker and Azure, with per-provider migration projects (SQLite stays the zero-setup local default).
 - [x] Docker Compose for all services, CI/CD with GitHub Actions, deployment to Azure Container Apps.
 - [ ] Passwordless database access with a managed identity, and secrets in Azure Key Vault.
-- [ ] Authentication and authorization. The admin sync endpoints are currently open, which is fine for a local demo but not for production.
+- [x] Admin API key on catalog changes and PIM sync.
+- [ ] User accounts and roles (e.g. Microsoft Entra ID) in place of a single shared admin key.
 - [ ] Promotions stored in the database instead of configuration, so they can be edited without a deploy.
 
 ## Tech
