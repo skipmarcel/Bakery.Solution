@@ -1,36 +1,167 @@
-# Test-Driven Development with C#
-## Basic Console Application
+# Bakery API
 
-### What is this?
+An ASP.NET Core (.NET 10) Web API for a small bakery: product catalog, promotional pricing, orders, and cash payments. It integrates with two outside systems:
 
-This is a lesson project I completed while attending Epicoodus in September of 2023. It's a C# .NET Basic Console Application that keeps track of orders for a small Bakery called Pierre's.
+- a **change-making microservice** ([Coin.Solution](https://github.com/skipmarcel/Coin.Solution)), called over REST
+- a **PIM and DAM**, synced into the catalog. A mock that works like Akeneo's REST API is included.
 
-### Technologies Used
+> **Background:** This began in 2023 as a test-driven C# console exercise at Epicodus. In 2026 I rebuilt it as a portfolio project to show API design, system integration and clean architecture in .NET. The original tests still pass against the new pricing engine, and the full history is in the commit log.
 
-1. C#
+## What to look at
 
-2. .NET
+| If you're interested in… | Look at |
+|---|---|
+| **PIM/DAM integration**: OAuth, pagination, locale and currency mapping, bad data | [`Pim/ProductSyncService.cs`](src/Bakery.Infrastructure/Pim/ProductSyncService.cs), [`PimProductMapper.cs`](src/Bakery.Infrastructure/Pim/PimProductMapper.cs), [`PimAuthHandler.cs`](src/Bakery.Infrastructure/Pim/PimAuthHandler.cs) |
+| **Calling another service reliably**: typed HttpClient, retries, timeouts, circuit breaker | [`Coin/CoinApiClient.cs`](src/Bakery.Infrastructure/Coin/CoinApiClient.cs) |
+| **SOLID / Strategy pattern** | [`Pricing/`](src/Bakery.Core/Pricing): new promotions are new classes; the engine never changes |
+| **Entity Framework Core**: Fluent configuration, relationships, migrations | [`Data/`](src/Bakery.Infrastructure/Data) |
+| **Defensive programming**: guard clauses, validated config, consistent HTTP errors | [`Guard.cs`](src/Bakery.Core/Guard.cs), [`DomainExceptionHandler.cs`](src/Bakery.Api/ErrorHandling/DomainExceptionHandler.cs) |
+| **Tests** | [`tests/Bakery.Tests`](tests/Bakery.Tests): 39 MSTest tests, including sync tests against in-memory SQLite |
 
-3. MSTest
+## Architecture
 
-### Setup/Installation Instructions
+```mermaid
+flowchart LR
+    client([API client / Scalar UI])
 
-1. Clone this repo.
-2. Open your terminal (e.g., Terminal or GitBash) and navigate to this project's production directory called "Bakery".
-3. In the command line, run the command "dotnet run" to compile and execute the console application. Since this is a console application, you'll interact with it through text commands in your terminal.
-4. Optionally, you can run "dotnet build" to compile this console app without running it.
+    subgraph bakery [Bakery API]
+        api[Bakery.Api<br/>controllers, DTOs, error handling]
+        core[Bakery.Core<br/>products, pricing, orders]
+        infra[Bakery.Infrastructure<br/>EF Core, HTTP clients, sync]
+    end
 
-### Running tests with MSTest
+    db[(SQLite<br/>SQL Server planned)]
+    coin[Coin API<br/>change-making service]
+    pim[PIM<br/>Akeneo-style REST]
+    dam[DAM<br/>image assets]
 
-1. Navigate to the test directory "Bakery.Tests"
-2. In your cosole type "dotnet test"
+    client --> api
+    api --> core
+    api --> infra
+    infra --> core
+    infra --> db
+    infra -- "POST /api/change" --> coin
+    infra -- "OAuth token + paged products" --> pim
+    infra -- "API key + asset lookup" --> dam
+```
 
-### Known Bugs
+The layers depend inward. **Core** holds the business rules and doesn't reference EF Core, HTTP, or ASP.NET Core. It defines interfaces (`IProductCatalog`, `IChangeService`), and **Infrastructure** implements them. That keeps the pricing and order rules testable without a database or network.
 
-No known bugs
+```
+src/
+  Bakery.Api/             Controllers, request/response contracts, exception → HTTP mapping
+  Bakery.Core/            Domain: Product, Order, PricingEngine, CheckoutService
+  Bakery.Infrastructure/  EF Core DbContext + migrations, Coin client, PIM/DAM clients and sync
+tests/
+  Bakery.Tests/           MSTest unit and integration tests
+tools/
+  MockPim/                Local PIM + DAM stand-in for development and demos
+```
 
-### License
+## Getting started
 
-Contact skipmarcel@gmail.com with any questions or issues
+**Requirements:** [.NET 10 SDK](https://dotnet.microsoft.com/download). Nothing else: the database is a local SQLite file, created on first run.
 
-Copyright (c) 2023 Tyler Adams
+```bash
+git clone https://github.com/skipmarcel/Bakery.Solution.git
+cd Bakery.Solution
+dotnet run --project src/Bakery.Api          # http://localhost:5158
+```
+
+Open **http://localhost:5158/scalar** for interactive API docs, or use [`Bakery.Api.http`](src/Bakery.Api/Bakery.Api.http) in Visual Studio, Rider, or VS Code (REST Client extension).
+
+To try the integrations, start the other services in separate terminals:
+
+```bash
+dotnet run --project tools/MockPim           # PIM + DAM on http://localhost:5185
+# and, from a clone of Coin.Solution:
+dotnet run --project src/Coin.Api            # change service on http://localhost:5253
+```
+
+Run the tests with `dotnet test`.
+
+## API
+
+| Method | Route | Description |
+|---|---|---|
+| `GET` | `/api/products` | List the catalog |
+| `GET` | `/api/products/{sku}` | Get one product |
+| `POST` | `/api/products` | Create a product (`409` if the SKU exists) |
+| `PUT` | `/api/products/{sku}` | Update a product |
+| `DELETE` | `/api/products/{sku}` | Delete a product |
+| `POST` | `/api/orders/quote` | Price a cart without saving it |
+| `POST` | `/api/orders` | Place an order |
+| `GET` | `/api/orders/{id}` | Get an order with its lines |
+| `POST` | `/api/orders/{id}/payments` | Pay cash; returns change from the Coin service |
+| `POST` | `/api/admin/pim-sync?full=true` | Sync products from the PIM (`full=false` for changes only) |
+| `GET` | `/api/admin/pim-sync/runs` | Recent sync runs and their issues |
+
+Errors use the standard [ProblemDetails](https://www.rfc-editor.org/rfc/rfc9457) JSON format:
+
+- `400` for invalid input
+- `404` when something isn't found
+- `409` for conflicts: duplicate SKU, order already paid, or a sync already running
+- `503` when a downstream service is unavailable
+
+Unexpected errors return a generic `500` without internal details.
+
+### Example: promotional pricing
+
+Promotions are set in `appsettings.json` and checked at startup: Buy 2 loaves get 1 free, Buy 3 pastries get 1 free.
+
+```http
+POST /api/orders/quote
+{ "lines": [ { "sku": "BREAD-LOAF", "quantity": 7 } ] }
+```
+```json
+{ "lines": [ { "sku": "BREAD-LOAF", "quantity": 7, "subtotal": 35.0,
+               "discounts": [ { "description": "Buy 2 get 1 free", "amount": 10.0 } ],
+               "total": 25.0 } ],
+  "subtotal": 35.0, "discountTotal": 10.0, "total": 25.0 }
+```
+
+## PIM / DAM product sync
+
+The sync pulls product content from a PIM, resolves image URLs from a DAM, and updates the Bakery catalog.
+
+1. **Authenticate.** `PimAuthHandler` gets an OAuth 2.0 client-credentials token, caches it until shortly before it expires, and refreshes it automatically if the PIM returns `401`.
+2. **Fetch.** `PimClient` follows the `_links.next` pagination links and streams products with `IAsyncEnumerable`, so large catalogs are never loaded into memory at once. Incremental runs ask only for products updated since the last *successful* sync, minus a 5-minute overlap for clock differences.
+3. **Map.** `PimProductMapper` reads Akeneo-style attribute values: per-locale names (configurable, e.g. `en_US` or `es_MX`), per-channel descriptions, and prices in several currencies.
+4. **Upsert by SKU.** The sync works in batches of 50, with one database query per batch. Products are created, updated, or left unchanged. The sync is idempotent: re-running it is always safe.
+5. **Report.** Each run is saved as a `SyncRun` with counts and per-product issues.
+
+The mock PIM includes the kinds of bad data a real catalog has, and the sync handles each one without stopping:
+
+| Case | Behavior |
+|---|---|
+| New product with no price, or no price in the store's currency | Not imported; reported as an issue |
+| Existing product with no price in the PIM | Keeps its current price (pricing often belongs to an ERP, not the PIM) |
+| Product disabled in the PIM | Deactivated, not deleted, so order history stays intact; checkout rejects it |
+| Image code missing from the DAM | Imported without an image; reported as a warning |
+| PIM unavailable mid-sync | Run marked `Failed`; batches already saved are kept, and the next sync catches up |
+
+A background worker can run the incremental sync on a schedule (`Pim:SyncIntervalMinutes`; `0` = off).
+
+## Design notes
+
+- **Money** is `decimal` everywhere, with `decimal(10,2)` columns. Order lines store a snapshot of price and discount at checkout, so later price changes never alter past orders.
+- **Configuration is validated at startup** with the Options pattern. A bad promotion or a missing PIM secret stops the app with a clear message instead of failing on the first request.
+- **Secrets:** `appsettings.json` holds no secrets. The development values in `appsettings.Development.json` are only for the local mock PIM. Real credentials would come from environment variables or Azure Key Vault.
+- **Controllers vs. minimal APIs:** this project uses MVC controllers; the Coin service uses minimal APIs, so both styles are shown.
+
+## Limitations and roadmap
+
+- [ ] SQL Server for deployment (EF Core makes it a provider change; migrations would be regenerated). SQLite is used locally.
+- [ ] Docker Compose for all three services, then deployment to Azure App Service with CI/CD.
+- [ ] Authentication and authorization. The admin sync endpoints are currently open, which is fine for a local demo but not for production.
+- [ ] Promotions stored in the database instead of configuration, so they can be edited without a deploy.
+
+## Tech
+
+C# 14 · .NET 10 · ASP.NET Core (MVC controllers) · Entity Framework Core 10 · SQLite · Microsoft.Extensions.Http.Resilience (Polly) · OpenAPI + Scalar · MSTest 4
+
+## Author
+
+Tyler Adams · [github.com/skipmarcel](https://github.com/skipmarcel)
+
+Copyright (c) 2023–2026 Tyler Adams
