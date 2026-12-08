@@ -1,0 +1,19 @@
+using Bakery.Core.Products;
+using Microsoft.EntityFrameworkCore;
+
+namespace Bakery.Infrastructure.Data;
+
+/// <summary>
+/// The EF Core "unit of work": each DbSet maps to a table. Querying a DbSet
+/// becomes SQL, and SaveChangesAsync() writes tracked changes back in one transaction.
+/// </summary>
+public class BakeryDbContext(DbContextOptions<BakeryDbContext> options) : DbContext(options)
+{
+    public DbSet<Product> Products => Set<Product>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        // Picks up every IEntityTypeConfiguration<T> class in this project.
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(BakeryDbContext).Assembly);
+    }
+}

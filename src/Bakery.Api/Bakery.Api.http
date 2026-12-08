@@ -1,0 +1,6 @@
+@Bakery.Api_HostAddress = http://localhost:5158
+
+GET {{Bakery.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
