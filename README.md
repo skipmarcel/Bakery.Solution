@@ -5,6 +5,8 @@ An ASP.NET Core (.NET 10) Web API for a small bakery: product catalog, promotion
 - a **change-making microservice** ([Coin.Solution](https://github.com/skipmarcel/Coin.Solution)), called over REST
 - a **PIM and DAM**, synced into the catalog. A mock that works like Akeneo's REST API is included.
 
+**Live demo:** [bakery-api.wittyhill-30e79673.eastus2.azurecontainerapps.io](https://bakery-api.wittyhill-30e79673.eastus2.azurecontainerapps.io/scalar), with interactive API docs. Try `POST /api/orders/quote`. The demo scales to zero when idle, so the first request can take up to a minute while the containers and database wake up.
+
 > **Background:** This began in 2023 as a test-driven C# console exercise at Epicodus. In 2026 I rebuilt it as a portfolio project to show API design, system integration and clean architecture in .NET. The original tests still pass against the new pricing engine, and the full history is in the commit log.
 
 ## What to look at
@@ -17,6 +19,7 @@ An ASP.NET Core (.NET 10) Web API for a small bakery: product catalog, promotion
 | **Entity Framework Core**: Fluent configuration, relationships, migrations | [`Data/`](src/Bakery.Infrastructure/Data) |
 | **Defensive programming**: guard clauses, validated config, consistent HTTP errors | [`Guard.cs`](src/Bakery.Core/Guard.cs), [`DomainExceptionHandler.cs`](src/Bakery.Api/ErrorHandling/DomainExceptionHandler.cs) |
 | **Tests** | [`tests/Bakery.Tests`](tests/Bakery.Tests): 39 MSTest tests, including sync tests against in-memory SQLite |
+| **Docker, CI/CD and Azure** | [`Dockerfile`](src/Bakery.Api/Dockerfile), [`compose.yaml`](compose.yaml), [`ci.yml`](.github/workflows/ci.yml), [`infra/main.bicep`](infra/main.bicep) |
 
 ## Architecture
 
@@ -30,7 +33,7 @@ flowchart LR
         infra[Bakery.Infrastructure<br/>EF Core, HTTP clients, sync]
     end
 
-    db[(SQLite<br/>SQL Server planned)]
+    db[(SQL Server / Azure SQL<br/>SQLite for local dev)]
     coin[Coin API<br/>change-making service]
     pim[PIM<br/>Akeneo-style REST]
     dam[DAM<br/>image assets]
@@ -56,6 +59,7 @@ tests/
   Bakery.Tests/           MSTest unit and integration tests
 tools/
   MockPim/                Local PIM + DAM stand-in for development and demos
+infra/                    Azure infrastructure as code (Bicep)
 ```
 
 ## Getting started
@@ -79,6 +83,38 @@ dotnet run --project src/Coin.Api            # change service on http://localhos
 ```
 
 Run the tests with `dotnet test`.
+
+### With Docker
+
+Runs SQL Server, Bakery, Coin and the mock PIM together. It expects [Coin.Solution](https://github.com/skipmarcel/Coin.Solution) to be cloned next to this repository.
+
+```bash
+cp .env.example .env          # set a strong MSSQL_SA_PASSWORD
+docker compose up --build     # Bakery on http://localhost:5158
+```
+
+## Deployment
+
+The live demo runs on **Azure Container Apps**, with an **Azure SQL Database** on the free offer. The infrastructure is defined in [`infra/main.bicep`](infra/main.bicep), and [`infra/README.md`](infra/README.md) has the setup steps.
+
+```mermaid
+flowchart LR
+    gh[GitHub Actions<br/>build + test] -- images --> ghcr[(GitHub Container<br/>Registry)]
+    subgraph azure [Azure Container Apps environment]
+        bakery[bakery-api<br/>public HTTPS]
+        coin[coin-api<br/>internal]
+        pim[mock-pim<br/>internal]
+    end
+    ghcr --> azure
+    bakery --> coin
+    bakery --> pim
+    bakery --> sql[(Azure SQL<br/>free offer)]
+```
+
+- **Pipeline:** every push runs the tests. A merge to `main` builds Docker images, publishes them to GitHub Container Registry, and rolls them out to Azure.
+- **Network:** only `bakery-api` is reachable from the internet. `coin-api` and `mock-pim` accept traffic only from inside the environment.
+- **Cost:** the apps scale to zero when idle, and the database auto-pauses at its free monthly limit instead of billing.
+- **Health checks:** the platform's liveness probe (`/health/live`) never touches the database, so it doesn't keep the serverless database awake. `/health/ready` checks the database on demand.
 
 ## API
 
@@ -146,19 +182,20 @@ A background worker can run the incremental sync on a schedule (`Pim:SyncInterva
 
 - **Money** is `decimal` everywhere, with `decimal(10,2)` columns. Order lines store a snapshot of price and discount at checkout, so later price changes never alter past orders.
 - **Configuration is validated at startup** with the Options pattern. A bad promotion or a missing PIM secret stops the app with a clear message instead of failing on the first request.
-- **Secrets:** `appsettings.json` holds no secrets. The development values in `appsettings.Development.json` are only for the local mock PIM. Real credentials would come from environment variables or Azure Key Vault.
+- **Secrets:** `appsettings.json` holds no secrets. The development values in `appsettings.Development.json` are only for the local mock PIM. In Azure, the database connection string is a Container Apps secret, supplied at deploy time and never committed.
 - **Controllers vs. minimal APIs:** this project uses MVC controllers; the Coin service uses minimal APIs, so both styles are shown.
 
 ## Limitations and roadmap
 
-- [ ] SQL Server for deployment (EF Core makes it a provider change; migrations would be regenerated). SQLite is used locally.
-- [ ] Docker Compose for all three services, then deployment to Azure App Service with CI/CD.
+- [x] SQL Server in Docker and Azure, with per-provider migration projects (SQLite stays the zero-setup local default).
+- [x] Docker Compose for all services, CI/CD with GitHub Actions, deployment to Azure Container Apps.
+- [ ] Passwordless database access with a managed identity, and secrets in Azure Key Vault.
 - [ ] Authentication and authorization. The admin sync endpoints are currently open, which is fine for a local demo but not for production.
 - [ ] Promotions stored in the database instead of configuration, so they can be edited without a deploy.
 
 ## Tech
 
-C# 14 · .NET 10 · ASP.NET Core (MVC controllers) · Entity Framework Core 10 · SQLite · Microsoft.Extensions.Http.Resilience (Polly) · OpenAPI + Scalar · MSTest 4
+C# 14 · .NET 10 · ASP.NET Core (MVC controllers) · Entity Framework Core 10 · SQL Server / Azure SQL · SQLite · Microsoft.Extensions.Http.Resilience (Polly) · OpenAPI + Scalar · MSTest 4 · Docker · GitHub Actions · Azure Container Apps · Bicep
 
 ## Author
 
