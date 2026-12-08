@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bakery · Storefront demo</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥐</text></svg>">
+<style>
+  :root {
+    --cream: #fbf6ee;
+    --card: #ffffff;
+    --ink: #2b211a;
+    --muted: #7a6a5c;
+    --line: #eadfce;
+    --crust: #b5652b;
+    --crust-dark: #8f4b1c;
+    --sage: #3f7d58;
+    --sage-bg: #e8f3ec;
+    --error: #a63a2b;
+    --error-bg: #fbeae7;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--cream);
+  }
+  button { font: inherit; cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: .55; }
+  a { color: var(--crust-dark); }
+
+  header {
+    padding: 28px 24px 8px;
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+  header h1 { margin: 0; font-size: 30px; letter-spacing: -0.02em; }
+  header p { margin: 4px 0 0; color: var(--muted); }
+
+  .banner {
+    max-width: 1120px;
+    margin: 12px auto 0;
+    padding: 0 24px;
+  }
+  .banner div {
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #fff4e0;
+    border: 1px solid #f1dcb4;
+    font-size: 14px;
+  }
+  .banner.error div { background: var(--error-bg); border-color: #efc6bf; color: var(--error); }
+
+  main {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 20px 24px 40px;
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px;
+  }
+  .product {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .product .art {
+    font-size: 44px;
+    line-height: 1;
+    height: 72px;
+    display: grid;
+    place-items: center;
+    background: var(--cream);
+    border-radius: 10px;
+  }
+  .product h3 { margin: 6px 0 0; font-size: 16px; }
+  .product .desc { margin: 0; color: var(--muted); font-size: 13px; flex: 1; }
+  .product .row { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+  .price { font-weight: 700; }
+  .add {
+    border: 0;
+    background: var(--crust);
+    color: #fff;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+  .add:hover { background: var(--crust-dark); }
+  .skeleton { height: 210px; background: linear-gradient(90deg, #f3ebe0, #fbf6ee, #f3ebe0); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: var(--radius); }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  aside {
+    position: sticky;
+    top: 16px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px;
+  }
+  aside h2 { margin: 0 0 12px; font-size: 18px; }
+  .empty { color: var(--muted); font-size: 14px; margin: 0; }
+  .line { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .line .top { display: flex; justify-content: space-between; gap: 8px; }
+  .line .name { font-weight: 600; font-size: 14px; }
+  .qty { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 14px; }
+  .qty button {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--cream);
+    line-height: 1;
+  }
+  .discount { color: var(--sage); font-size: 13px; }
+  .totals { margin-top: 12px; font-size: 14px; }
+  .totals div { display: flex; justify-content: space-between; padding: 2px 0; }
+  .totals .grand { font-size: 18px; font-weight: 700; padding-top: 6px; }
+  .totals .save { color: var(--sage); }
+  .primary {
+    width: 100%;
+    margin-top: 14px;
+    border: 0;
+    border-radius: 10px;
+    padding: 12px;
+    background: var(--ink);
+    color: #fff;
+    font-weight: 600;
+  }
+  .primary:hover:not(:disabled) { background: #000; }
+  .secondary {
+    width: 100%;
+    margin-top: 8px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px;
+    background: transparent;
+  }
+  .cash { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .cash button {
+    flex: 1 0 auto;
+    border: 1px solid var(--line);
+    background: var(--cream);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-weight: 600;
+  }
+  .cash button.selected { border-color: var(--crust); background: #fbe9da; }
+  label.amount { display: block; margin-top: 10px; font-size: 14px; color: var(--muted); }
+  label.amount input {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    padding: 9px 10px;
+    font: inherit;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .receipt { background: var(--sage-bg); border-radius: 10px; padding: 14px; margin-top: 4px; }
+  .receipt h3 { margin: 0 0 6px; font-size: 16px; color: var(--sage); }
+  .receipt ul { margin: 6px 0 0; padding-left: 18px; }
+  .msg { margin-top: 10px; padding: 9px 12px; border-radius: 8px; background: var(--error-bg); color: var(--error); font-size: 14px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+
+  footer {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px 40px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  /* Phones: a bar pinned to the bottom shows the total and jumps to the cart. */
+  .mobile-bar { display: none; }
+  @media (max-width: 860px) {
+    .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    aside { position: static; }
+    body.has-items { padding-bottom: 76px; }
+    body.has-items .mobile-bar {
+      display: flex;
+      position: fixed;
+      left: 12px; right: 12px; bottom: 12px;
+      justify-content: space-between;
+      align-items: center;
+      border: 0;
+      border-radius: 12px;
+      padding: 14px 18px;
+      background: var(--ink);
+      color: #fff;
+      font-weight: 600;
+      box-shadow: 0 6px 20px rgba(43, 33, 26, .25);
+    }
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🥐 The Bakery</h1>
+  <p>Add a few items, check out, and pay cash. Deals are applied automatically.</p>
+</header>
+
+<div id="banner" class="banner hidden"><div id="banner-text"></div></div>
+
+<main>
+  <section>
+    <div id="products" class="grid" aria-live="polite">
+      <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+    </div>
+  </section>
+
+  <aside aria-live="polite">
+    <!-- Step 1: build a cart (priced by the server) -->
+    <div id="cart-view">
+      <h2>Your order</h2>
+      <p id="cart-empty" class="empty">Your cart is empty.</p>
+      <div id="cart-lines"></div>
+      <div id="totals" class="totals hidden">
+        <div><span>Subtotal</span><span id="subtotal"></span></div>
+        <div class="save"><span>Deals</span><span id="discounts"></span></div>
+        <div class="grand"><span>Total</span><span id="total"></span></div>
+      </div>
+      <div id="cart-msg" class="msg hidden"></div>
+      <button id="checkout" class="primary" disabled>Place order</button>
+      <p class="hint">Try 3 loaves or 4 danishes to see a deal.</p>
+    </div>
+
+    <!-- Step 2: pay cash for the saved order -->
+    <div id="pay-view" class="hidden">
+      <h2>Pay for order #<span id="pay-order-id"></span></h2>
+      <div class="totals"><div class="grand"><span>Amount due</span><span id="pay-total"></span></div></div>
+      <div class="cash" id="cash-buttons"></div>
+      <label class="amount">Or enter cash given
+        <input id="tendered" type="number" min="0.01" step="0.01" inputmode="decimal">
+      </label>
+      <div id="pay-msg" class="msg hidden"></div>
+      <button id="pay" class="primary">Pay</button>
+    </div>
+
+    <!-- Step 3: receipt with the change breakdown from the Coin microservice -->
+    <div id="done-view" class="hidden">
+      <h2>Thank you!</h2>
+      <div class="receipt">
+        <h3>Order #<span id="r-order"></span> paid</h3>
+        <div class="totals">
+          <div><span>Total</span><span id="r-total"></span></div>
+          <div><span>Cash given</span><span id="r-tendered"></span></div>
+          <div class="grand"><span>Change</span><span id="r-change"></span></div>
+        </div>
+        <ul id="r-breakdown"></ul>
+      </div>
+      <p class="hint">The change breakdown comes from the separate Coin microservice.</p>
+      <button id="again" class="primary">Start a new order</button>
+    </div>
+  </aside>
+</main>
+
+<button id="mobile-bar" class="mobile-bar" type="button">
+  <span id="mobile-count"></span><span>View order · <span id="mobile-total"></span></span>
+</button>
+
+<footer>
+  Portfolio demo: this page is a thin client over the Bakery REST API. Prices, deals, orders and change
+  are all calculated on the server. ·
+  <a href="/scalar">API docs</a> ·
+  <a href="https://github.com/skipmarcel/Bakery.Solution">Source on GitHub</a>
+</footer>
+
+<script>
+  // A small vanilla-JS client for the Bakery API. Every number shown here comes from the server:
+  // the browser only keeps track of which SKUs are in the cart and how many.
+
+  const ART = {
+    "BREAD-LOAF": "🍞", "SOURDOUGH-BOULE": "🥖", "RYE-LOAF": "🍞", "BAGUETTE": "🥖",
+    "FOCACCIA": "🫓", "CROISSANT": "🥐", "CINNAMON-ROLL": "🍩", "BLUEBERRY-MUFFIN": "🧁",
+    "FRUIT-PASTRY": "🥧"
+  };
+  const money = n => "$" + Number(n).toFixed(2);
+  const $ = id => document.getElementById(id);
+
+  const cart = new Map();      // sku -> quantity
+  let products = [];           // from GET /api/products
+  let order = null;            // from POST /api/orders
+  let quoteSeq = 0;            // ignores out-of-order quote responses
+
+  // fetch() wrapper: JSON in/out, ProblemDetails errors turned into readable messages.
+  async function api(path, body, timeoutMs = 90000) {
+    const res = await fetch(path, {
+      method: body ? "POST" : "GET",
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(problemMessage(data, res.status));
+    return data;
+  }
+
+  function problemMessage(p, status) {
+    if (p?.errors) return Object.values(p.errors).flat().join(" ");
+    return p?.detail || p?.title || `Request failed (${status}).`;
+  }
+
+  function banner(text, isError = false) {
+    $("banner").classList.toggle("hidden", !text);
+    $("banner").classList.toggle("error", isError);
+    $("banner-text").textContent = text || "";
+  }
+
+  // Build a DOM element. Text goes in with textContent, never innerHTML, so product data
+  // from the PIM can't inject markup or script into the page.
+  function el(tag, props = {}, ...children) {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  }
+
+  async function loadProducts() {
+    // The demo database is serverless and pauses when idle; the first request can take a while.
+    const slow = setTimeout(() => banner("Waking up the bakery… the demo database pauses when idle, so the first load can take up to a minute."), 2500);
+    try {
+      products = await api("/api/products");
+      banner("");
+      renderProducts();
+    } catch (e) {
+      banner("Couldn't load the menu: " + e.message + " Refresh to try again.", true);
+      $("products").replaceChildren();
+    } finally {
+      clearTimeout(slow);
+    }
+  }
+
+  function renderProducts() {
+    $("products").replaceChildren(...products.map(p => {
+      const add = el("button", { className: "add", textContent: "Add" });
+      add.addEventListener("click", () => changeQty(p.sku, 1));
+      return el("article", { className: "product" },
+        el("div", { className: "art", textContent: ART[p.sku] || "🥐" }),
+        el("h3", { textContent: p.name }),
+        el("p", { className: "desc", textContent: p.description || "" }),
+        el("div", { className: "row" }, el("span", { className: "price", textContent: money(p.unitPrice) }), add));
+    }));
+  }
+
+  function changeQty(sku, delta) {
+    const q = (cart.get(sku) || 0) + delta;
+    q > 0 ? cart.set(sku, q) : cart.delete(sku);
+    refreshQuote();
+  }
+
+  const cartRequest = () => ({ lines: [...cart].map(([sku, quantity]) => ({ sku, quantity })) });
+
+  // Ask the server to price the cart (POST /api/orders/quote) every time it changes.
+  async function refreshQuote() {
+    const seq = ++quoteSeq;
+    hide("cart-msg");
+    if (cart.size === 0) return renderCart(null);
+    $("checkout").disabled = true;
+    try {
+      const quote = await api("/api/orders/quote", cartRequest());
+      if (seq === quoteSeq) renderCart(quote);
+    } catch (e) {
+      if (seq === quoteSeq) show("cart-msg", e.message);
+    }
+  }
+
+  function renderCart(quote) {
+    $("cart-empty").classList.toggle("hidden", !!quote);
+    $("totals").classList.toggle("hidden", !quote);
+    $("checkout").disabled = !quote;
+    updateMobileBar(quote);
+    if (!quote) return $("cart-lines").replaceChildren();
+
+    $("cart-lines").replaceChildren(...quote.lines.map(l => {
+      const minus = el("button", { textContent: "−", ariaLabel: "Remove one " + l.name });
+      const plus = el("button", { textContent: "+", ariaLabel: "Add one " + l.name });
+      minus.addEventListener("click", () => changeQty(l.sku, -1));
+      plus.addEventListener("click", () => changeQty(l.sku, 1));
+      return el("div", { className: "line" },
+        el("div", { className: "top" },
+          el("span", { className: "name", textContent: l.name }),
+          el("span", { textContent: money(l.total) })),
+        el("div", { className: "qty" }, minus, el("span", { textContent: `${l.quantity} × ${money(l.unitPrice)}` }), plus),
+        ...l.discounts.map(d => el("div", { className: "discount", textContent: `${d.description} (−${money(d.amount)})` })));
+    }));
+    $("subtotal").textContent = money(quote.subtotal);
+    $("discounts").textContent = quote.discountTotal > 0 ? "−" + money(quote.discountTotal) : money(0);
+    $("total").textContent = money(quote.total);
+  }
+
+  // Save the order (POST /api/orders), then move to payment.
+  $("checkout").addEventListener("click", async () => {
+    $("checkout").disabled = true;
+    try {
+      order = await api("/api/orders", cartRequest());
+      showPayment();
+    } catch (e) {
+      show("cart-msg", e.message);
+      $("checkout").disabled = false;
+    }
+  });
+
+  function showPayment() {
+    view("pay-view");
+    hide("pay-msg");
+    $("pay-order-id").textContent = order.id;
+    $("pay-total").textContent = money(order.total);
+    $("tendered").value = "";
+    const amounts = [...new Set([order.total, Math.ceil(order.total), 10, 20, 50, 100].filter(a => a >= order.total))].slice(0, 4);
+    $("cash-buttons").replaceChildren(...amounts.map(a => {
+      const b = el("button", { textContent: a === order.total ? "Exact" : money(a) });
+      b.addEventListener("click", () => {
+        $("tendered").value = a.toFixed(2);
+        [...$("cash-buttons").children].forEach(c => c.classList.toggle("selected", c === b));
+      });
+      return b;
+    }));
+  }
+
+  // Pay cash (POST /api/orders/{id}/payments). The API calls the Coin service for the change.
+  $("pay").addEventListener("click", async () => {
+    const amountTendered = parseFloat($("tendered").value);
+    if (!(amountTendered > 0)) return show("pay-msg", "Enter the cash given, or pick an amount above.");
+    hide("pay-msg");
+    $("pay").disabled = true;
+    try {
+      const r = await api(`/api/orders/${order.id}/payments`, { amountTendered });
+      $("r-order").textContent = r.orderId;
+      $("r-total").textContent = money(r.total);
+      $("r-tendered").textContent = money(r.amountTendered);
+      $("r-change").textContent = money(r.change);
+      $("r-breakdown").replaceChildren(...(r.changeBreakdown.length
+        ? r.changeBreakdown.map(i => el("li", { textContent: `${i.count} × ${i.denomination}` }))
+        : [el("li", { textContent: "No change due." })]));
+      view("done-view");
+    } catch (e) {
+      show("pay-msg", e.message);
+    } finally {
+      $("pay").disabled = false;
+    }
+  });
+
+  $("again").addEventListener("click", () => {
+    cart.clear();
+    order = null;
+    renderCart(null);
+    view("cart-view");
+  });
+
+  function updateMobileBar(quote) {
+    const items = quote ? quote.lines.reduce((n, l) => n + l.quantity, 0) : 0;
+    document.body.classList.toggle("has-items", items > 0 && !$("cart-view").classList.contains("hidden"));
+    $("mobile-count").textContent = `${items} item${items === 1 ? "" : "s"}`;
+    $("mobile-total").textContent = quote ? money(quote.total) : "";
+  }
+  $("mobile-bar").addEventListener("click", () => document.querySelector("aside").scrollIntoView({ behavior: "smooth" }));
+
+  function view(id) {
+    if (id !== "cart-view") document.body.classList.remove("has-items");
+    ["cart-view", "pay-view", "done-view"].forEach(v => $(v).classList.toggle("hidden", v !== id)); }
+  function show(id, text) { $(id).textContent = text; $(id).classList.remove("hidden"); }
+  function hide(id) { $(id).classList.add("hidden"); }
+
+  loadProducts();
+</script>
+</body>
+</html>
