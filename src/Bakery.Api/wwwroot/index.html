@@ -38,6 +38,7 @@
   }
   header h1 { margin: 0; font-size: 30px; letter-spacing: -0.02em; }
   header p { margin: 4px 0 0; color: var(--muted); }
+  header p.about { margin-top: 6px; font-size: 13px; }
 
   .banner {
     max-width: 1120px;
@@ -174,13 +175,6 @@
   .msg { margin-top: 10px; padding: 9px 12px; border-radius: 8px; background: var(--error-bg); color: var(--error); font-size: 14px; }
   .hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
 
-  footer {
-    max-width: 1120px;
-    margin: 0 auto;
-    padding: 0 24px 40px;
-    color: var(--muted);
-    font-size: 13px;
-  }
   /* Phones: a bar pinned to the bottom shows the total and jumps to the cart. */
   .mobile-bar { display: none; }
   @media (max-width: 860px) {
@@ -210,6 +204,12 @@
 <header>
   <h1>🥐 The Bakery</h1>
   <p>Add a few items, check out, and pay cash. Deals are applied automatically.</p>
+  <p class="about">
+    Portfolio demo: this page is a thin client over the Bakery REST API. Prices, deals, orders and change
+    are all calculated on the server. ·
+    <a href="/scalar">API docs</a> ·
+    <a href="https://github.com/skipmarcel/Bakery.Solution">Source on GitHub</a>
+  </p>
 </header>
 
 <div id="banner" class="banner hidden"><div id="banner-text"></div></div>
@@ -271,12 +271,6 @@
   <span id="mobile-count"></span><span>View order · <span id="mobile-total"></span></span>
 </button>
 
-<footer>
-  Portfolio demo: this page is a thin client over the Bakery REST API. Prices, deals, orders and change
-  are all calculated on the server. ·
-  <a href="/scalar">API docs</a> ·
-  <a href="https://github.com/skipmarcel/Bakery.Solution">Source on GitHub</a>
-</footer>
 
 <script>
   // A small vanilla-JS client for the Bakery API. Every number shown here comes from the server:
