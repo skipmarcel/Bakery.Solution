@@ -5,7 +5,7 @@ An ASP.NET Core (.NET 10) Web API for a small bakery: product catalog, promotion
 - a **change-making microservice** ([Coin.Solution](https://github.com/skipmarcel/Coin.Solution)), called over REST
 - a **PIM and DAM**, synced into the catalog. A mock that works like Akeneo's REST API is included.
 
-**Live demo:** [bakery-api.wittyhill-30e79673.eastus2.azurecontainerapps.io](https://bakery-api.wittyhill-30e79673.eastus2.azurecontainerapps.io/scalar), with interactive API docs. Try `POST /api/orders/quote`. The demo scales to zero when idle, so the first request can take up to a minute while the containers and database wake up.
+**Live demo:** [bakery-api.wittyhill-30e79673.eastus2.azurecontainerapps.io](https://bakery-api.wittyhill-30e79673.eastus2.azurecontainerapps.io): a small storefront where you can build a cart, see deals applied, place an order and pay cash. The interactive API docs are at [`/scalar`](https://bakery-api.wittyhill-30e79673.eastus2.azurecontainerapps.io/scalar). The demo scales to zero when idle, so the first request can take up to a minute while the containers and database wake up.
 
 > **Background:** This began in 2023 as a test-driven C# console exercise at Epicodus. In 2026 I rebuilt it as a portfolio project to show API design, system integration and clean architecture in .NET. The original tests still pass against the new pricing engine, and the full history is in the commit log.
 
@@ -18,15 +18,16 @@ An ASP.NET Core (.NET 10) Web API for a small bakery: product catalog, promotion
 | **SOLID / Strategy pattern** | [`Pricing/`](src/Bakery.Core/Pricing): new promotions are new classes; the engine never changes |
 | **Entity Framework Core**: Fluent configuration, relationships, migrations | [`Data/`](src/Bakery.Infrastructure/Data) |
 | **Defensive programming**: guard clauses, validated config, consistent HTTP errors | [`Guard.cs`](src/Bakery.Core/Guard.cs), [`DomainExceptionHandler.cs`](src/Bakery.Api/ErrorHandling/DomainExceptionHandler.cs) |
-| **Tests** | [`tests/Bakery.Tests`](tests/Bakery.Tests): 48 MSTest tests, including sync tests against SQLite and API tests that boot the real app with `WebApplicationFactory` |
+| **Tests** | [`tests/Bakery.Tests`](tests/Bakery.Tests): 49 MSTest tests, including sync tests against SQLite and API tests that boot the real app with `WebApplicationFactory` |
 | **API security** | [`ApiKeyAuthenticationHandler.cs`](src/Bakery.Api/Security/ApiKeyAuthenticationHandler.cs): constant-time key check, fails closed |
+| **Storefront**: a thin browser client over the API, no framework | [`wwwroot/index.html`](src/Bakery.Api/wwwroot/index.html): every price, discount and change amount comes from the server |
 | **Docker, CI/CD and Azure** | [`Dockerfile`](src/Bakery.Api/Dockerfile), [`compose.yaml`](compose.yaml), [`ci.yml`](.github/workflows/ci.yml), [`infra/main.bicep`](infra/main.bicep) |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    client([API client / Scalar UI])
+    client([Storefront page / Scalar UI / API client])
 
     subgraph bakery [Bakery API]
         api[Bakery.Api<br/>controllers, DTOs, error handling]
@@ -73,7 +74,7 @@ cd Bakery.Solution
 dotnet run --project src/Bakery.Api          # http://localhost:5158
 ```
 
-Open **http://localhost:5158/scalar** for interactive API docs, or use [`Bakery.Api.http`](src/Bakery.Api/Bakery.Api.http) in Visual Studio, Rider, or VS Code (REST Client extension).
+Open **http://localhost:5158** for the storefront (paying needs the Coin service running; see below), **http://localhost:5158/scalar** for interactive API docs, or use [`Bakery.Api.http`](src/Bakery.Api/Bakery.Api.http) in Visual Studio, Rider, or VS Code (REST Client extension).
 
 To try the integrations, start the other services in separate terminals:
 
