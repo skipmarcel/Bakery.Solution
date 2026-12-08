@@ -4,9 +4,9 @@ using Bakery.Core.Products;
 namespace Bakery.Api.Contracts;
 
 /// <summary>What the API returns for a product.</summary>
-public record ProductResponse(int Id, string Sku, string Name, string? Description, decimal UnitPrice, string? ImageUrl)
+public record ProductResponse(int Id, string Sku, string Name, string? Description, decimal UnitPrice, string? ImageUrl, bool IsActive)
 {
-    public static ProductResponse From(Product p) => new(p.Id, p.Sku, p.Name, p.Description, p.UnitPrice, p.ImageUrl);
+    public static ProductResponse From(Product p) => new(p.Id, p.Sku, p.Name, p.Description, p.UnitPrice, p.ImageUrl, p.IsActive);
 }
 
 /// <summary>

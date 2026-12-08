@@ -5,6 +5,7 @@ using Bakery.Infrastructure.Coin;
 using Bakery.Core.Pricing;
 using Bakery.Core.Products;
 using Bakery.Infrastructure.Data;
+using Bakery.Infrastructure.Pim;
 using Bakery.Infrastructure.Pricing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -60,6 +61,41 @@ public static class DependencyInjection
             // Retries with backoff, per-attempt and total timeouts, and a circuit breaker.
             // Retrying this POST is safe because calculating change has no side effects.
             .AddStandardResilienceHandler();
+
+        // ---- PIM / DAM product sync ----
+        services.AddOptions<PimOptions>()
+            .Bind(configuration.GetSection(PimOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddOptions<DamOptions>()
+            .Bind(configuration.GetSection(DamOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        static Uri BaseUri(string url) => new(url.TrimEnd('/') + "/");
+
+        // Plain client used only to fetch OAuth tokens (it must not go through PimAuthHandler itself).
+        services.AddHttpClient(PimTokenProvider.HttpClientName, (sp, http) =>
+            http.BaseAddress = BaseUri(sp.GetRequiredService<IOptions<PimOptions>>().Value.BaseUrl));
+        services.AddSingleton<PimTokenProvider>();
+        services.AddTransient<PimAuthHandler>();
+
+        services.AddHttpClient<IPimClient, PimClient>((sp, http) =>
+                http.BaseAddress = BaseUri(sp.GetRequiredService<IOptions<PimOptions>>().Value.BaseUrl))
+            .AddHttpMessageHandler<PimAuthHandler>() // adds the Bearer token to every request
+            .AddStandardResilienceHandler();
+
+        services.AddHttpClient<IDamClient, DamClient>((sp, http) =>
+            {
+                var dam = sp.GetRequiredService<IOptions<DamOptions>>().Value;
+                http.BaseAddress = BaseUri(dam.BaseUrl);
+                http.DefaultRequestHeaders.Add("X-Api-Key", dam.ApiKey);
+            })
+            .AddStandardResilienceHandler();
+
+        services.AddSingleton<SyncGate>();
+        services.AddScoped<ProductSyncService>();
+        services.AddHostedService<PimSyncWorker>();
 
         return services;
     }

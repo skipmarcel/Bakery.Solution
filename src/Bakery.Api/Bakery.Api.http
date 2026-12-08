@@ -1,6 +1,63 @@
-@Bakery.Api_HostAddress = http://localhost:5158
+# Sample requests for every Bakery endpoint.
+# Run them from Visual Studio, Rider, or VS Code with the "REST Client" extension.
+# Start Bakery.Api first; payments also need Coin.Api, and PIM sync needs tools/MockPim.
 
-GET {{Bakery.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+@bakery = http://localhost:5158
+
+### ---------- Products ----------
+
+GET {{bakery}}/api/products
 
 ###
+GET {{bakery}}/api/products/BREAD-LOAF
+
+###
+POST {{bakery}}/api/products
+Content-Type: application/json
+
+{ "sku": "SOURDOUGH", "name": "Sourdough Boule", "unitPrice": 8.00 }
+
+###
+PUT {{bakery}}/api/products/SOURDOUGH
+Content-Type: application/json
+
+{ "sku": "SOURDOUGH", "name": "Sourdough Boule", "unitPrice": 8.50, "description": "24-hour ferment" }
+
+###
+DELETE {{bakery}}/api/products/SOURDOUGH
+
+### ---------- Orders ----------
+
+# Preview prices without saving. 7 loaves = $25 with Buy 2 Get 1 Free.
+POST {{bakery}}/api/orders/quote
+Content-Type: application/json
+
+{ "lines": [ { "sku": "BREAD-LOAF", "quantity": 7 }, { "sku": "FRUIT-PASTRY", "quantity": 8 } ] }
+
+###
+# @name placeOrder
+POST {{bakery}}/api/orders
+Content-Type: application/json
+
+{ "lines": [ { "sku": "BREAD-LOAF", "quantity": 3 } ] }
+
+###
+GET {{bakery}}/api/orders/{{placeOrder.response.body.$.id}}
+
+### Pay cash; Bakery asks the Coin service for the change breakdown (Coin.Api must be running).
+POST {{bakery}}/api/orders/{{placeOrder.response.body.$.id}}/payments
+Content-Type: application/json
+
+{ "amountTendered": 20.00 }
+
+### ---------- PIM sync (tools/MockPim must be running) ----------
+
+# Full import of every product.
+POST {{bakery}}/api/admin/pim-sync?full=true
+
+###
+# Only products changed since the last successful sync.
+POST {{bakery}}/api/admin/pim-sync
+
+###
+GET {{bakery}}/api/admin/pim-sync/runs

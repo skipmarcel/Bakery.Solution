@@ -12,10 +12,3 @@ public interface IChangeService
 {
     Task<ChangeBreakdown> GetChangeAsync(decimal amountDue, decimal amountTendered, CancellationToken ct = default);
 }
-
-/// <summary>Thrown when a downstream service (like Coin) can't be reached or fails.</summary>
-public class ExternalServiceException(string service, string message, Exception? inner = null)
-    : Exception($"{service} is unavailable: {message}", inner)
-{
-    public string Service { get; } = service;
-}

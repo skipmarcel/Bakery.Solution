@@ -6,9 +6,9 @@ namespace Bakery.Core.Orders;
 /// <summary>A requested product and quantity, before we know its price.</summary>
 public record CartLine(string Sku, int Quantity);
 
-/// <summary>Thrown when a cart references SKUs the catalog doesn't have.</summary>
+/// <summary>Thrown when a cart references SKUs the catalog doesn't have or no longer sells.</summary>
 public class UnknownSkuException(IEnumerable<string> skus)
-    : ArgumentException($"Unknown product SKU(s): {string.Join(", ", skus)}.");
+    : ArgumentException($"Unknown or unavailable product SKU(s): {string.Join(", ", skus)}.");
 
 /// <summary>
 /// Turns a customer's cart into a priced quote: validates it, looks up current
@@ -30,7 +30,11 @@ public class CheckoutService(IProductCatalog catalog, PricingEngine pricingEngin
 
         var products = await catalog.GetBySkusAsync(merged.Select(l => l.Sku), ct);
 
-        var missing = merged.Where(l => !products.ContainsKey(l.Sku)).Select(l => l.Sku).ToList();
+        // Inactive products are treated like unknown ones: they can't be bought.
+        var missing = merged
+            .Where(l => !products.TryGetValue(l.Sku, out var p) || !p.IsActive)
+            .Select(l => l.Sku)
+            .ToList();
         if (missing.Count > 0)
             throw new UnknownSkuException(missing);
 

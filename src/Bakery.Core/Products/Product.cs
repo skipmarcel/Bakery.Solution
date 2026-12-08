@@ -16,6 +16,9 @@ public class Product
     public decimal UnitPrice { get; private set; }
     public string? ImageUrl { get; private set; }
 
+    /// <summary>Inactive products stay in the database (past orders refer to them) but can't be sold.</summary>
+    public bool IsActive { get; private set; } = true;
+
     // Parameterless constructor for Entity Framework, which needs to create
     // objects when it reads rows from the database.
     private Product() { }
@@ -33,4 +36,7 @@ public class Product
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         ImageUrl = string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl.Trim();
     }
+
+    public void Activate() => IsActive = true;
+    public void Deactivate() => IsActive = false;
 }

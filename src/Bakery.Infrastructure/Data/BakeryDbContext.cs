@@ -1,5 +1,6 @@
 using Bakery.Core.Orders;
 using Bakery.Core.Products;
+using Bakery.Infrastructure.Pim;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bakery.Infrastructure.Data;
@@ -12,6 +13,7 @@ public class BakeryDbContext(DbContextOptions<BakeryDbContext> options) : DbCont
 {
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Order> Orders => Set<Order>();
+    public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

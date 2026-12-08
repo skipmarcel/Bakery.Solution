@@ -24,7 +24,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         // Starter data, matching the prices from the original console app.
         builder.HasData(
-            new { Id = 1, Sku = "BREAD-LOAF", Name = "Bread Loaf", UnitPrice = 5.00m, Description = (string?)"Fresh-baked loaf.", ImageUrl = (string?)null },
-            new { Id = 2, Sku = "FRUIT-PASTRY", Name = "Fruit Pastry", UnitPrice = 2.00m, Description = (string?)"Seasonal fruit pastry.", ImageUrl = (string?)null });
+            new { Id = 1, Sku = "BREAD-LOAF", Name = "Bread Loaf", UnitPrice = 5.00m, Description = (string?)"Fresh-baked loaf.", ImageUrl = (string?)null, IsActive = true },
+            new { Id = 2, Sku = "FRUIT-PASTRY", Name = "Fruit Pastry", UnitPrice = 2.00m, Description = (string?)"Seasonal fruit pastry.", ImageUrl = (string?)null, IsActive = true });
     }
 }

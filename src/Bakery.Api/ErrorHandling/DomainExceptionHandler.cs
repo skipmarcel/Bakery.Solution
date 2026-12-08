@@ -1,5 +1,6 @@
+using Bakery.Core;
 using Bakery.Core.Orders;
-using Bakery.Core.Payments;
+using Bakery.Infrastructure.Pim;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,6 +10,7 @@ namespace Bakery.Api.ErrorHandling;
 /// Maps known exceptions to the right HTTP status, with a ProblemDetails body:
 ///   ArgumentException          -> 400 (bad input, e.g. from our Guard clauses)
 ///   OrderAlreadyPaidException  -> 409 (conflicts with the order's current state)
+///   SyncAlreadyRunningException -> 409 (a PIM sync is already in progress)
 ///   ExternalServiceException   -> 503 (a downstream service such as Coin is down)
 /// Anything else falls through to the default handler: a generic 500 that leaks no details.
 /// </summary>
@@ -20,6 +22,7 @@ public class DomainExceptionHandler(IProblemDetailsService problemDetails, ILogg
         {
             ArgumentException => (StatusCodes.Status400BadRequest, "Invalid request"),
             OrderAlreadyPaidException => (StatusCodes.Status409Conflict, "Order already paid"),
+            SyncAlreadyRunningException => (StatusCodes.Status409Conflict, "Sync already running"),
             ExternalServiceException => (StatusCodes.Status503ServiceUnavailable, "Dependency unavailable"),
             _ => null,
         };
