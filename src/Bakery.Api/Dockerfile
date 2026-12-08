@@ -19,7 +19,8 @@ RUN dotnet publish src/Bakery.Api/Bakery.Api.csproj -c Release -o /app --no-rest
 
 # ---- Stage 2: run on a minimal runtime image ----
 # "Chiseled" images have no shell or package manager and run as a non-root user.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled AS runtime
+# The "-extra" variant adds ICU globalization libraries, which the SQL Server driver requires.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS runtime
 WORKDIR /app
 COPY --from=build /app .
 

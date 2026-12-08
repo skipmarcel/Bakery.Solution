@@ -60,7 +60,7 @@ public class Order
         if (IsPaid)
             throw new OrderAlreadyPaidException(Id);
         if (amountTendered < Total)
-            throw new ArgumentException($"Amount tendered ({amountTendered:C}) is less than the order total ({Total:C}).", nameof(amountTendered));
+            throw new ArgumentException($"Amount tendered (${amountTendered:0.00}) is less than the order total (${Total:0.00}).", nameof(amountTendered));
         if (amountTendered - changeGiven != Total)
             throw new ArgumentException("Change does not match the amount tendered minus the order total.", nameof(changeGiven));
 
