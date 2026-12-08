@@ -1,7 +1,13 @@
+using System.ComponentModel.DataAnnotations;
+using Bakery.Core.Orders;
+using Bakery.Core.Pricing;
+using Bakery.Core.Products;
 using Bakery.Infrastructure.Data;
+using Bakery.Infrastructure.Pricing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Bakery.Infrastructure;
 
@@ -13,11 +19,34 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
+        // ---- Database ----
         var connectionString = configuration.GetConnectionString("Bakery")
             ?? throw new InvalidOperationException("Connection string 'Bakery' is missing from configuration.");
 
         services.AddDbContext<BakeryDbContext>(options => options.UseSqlite(connectionString));
+        services.AddScoped<IProductCatalog, EfProductCatalog>();
+
+        // ---- Pricing ----
+        services.AddOptions<PricingOptions>()
+            .Bind(configuration.GetSection(PricingOptions.SectionName))
+            .Validate(o => o.Promotions.All(IsValid), "Pricing:Promotions contains an invalid promotion (needs Sku, Buy >= 1, Free >= 1).")
+            .ValidateOnStart(); // check when the app boots, not on the first order
+
+        // Singleton: the rules don't change while the app runs, so build them once.
+        services.AddSingleton(sp =>
+        {
+            var promotions = sp.GetRequiredService<IOptions<PricingOptions>>().Value.Promotions;
+            var rules = promotions.Select(p => (IPricingRule)new BuyXGetYFreeRule(p.Sku, p.Buy, p.Free));
+            return new PricingEngine(rules);
+        });
+
+        // Scoped: one per HTTP request, because it uses the (scoped) DbContext through IProductCatalog.
+        services.AddScoped<CheckoutService>();
+        services.AddSingleton(TimeProvider.System);
 
         return services;
     }
+
+    private static bool IsValid(object o) =>
+        Validator.TryValidateObject(o, new ValidationContext(o), null, validateAllProperties: true);
 }
