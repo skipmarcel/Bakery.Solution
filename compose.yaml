@@ -1,0 +1,70 @@
+# Runs the whole system locally: SQL Server + Bakery API + Coin API + mock PIM/DAM.
+#
+#   cp .env.example .env      # then set a strong MSSQL_SA_PASSWORD
+#   docker compose up --build
+#
+# Expects Coin.Solution to be cloned next to this repository (../Coin.Solution).
+# Ports match `dotnet run`, so Bakery.Api.http works against either.
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)}
+    ports:
+      - "1433:1433"            # so you can connect with Azure Data Studio / SSMS / sqlcmd
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      # Wait until SQL Server actually accepts queries, not just until the container starts.
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  coin-api:
+    build:
+      context: ../Coin.Solution
+      dockerfile: src/Coin.Api/Dockerfile
+    environment:
+      ApiDocs__Enabled: "true"
+    ports:
+      - "5253:8080"
+
+  mock-pim:
+    build:
+      context: .
+      dockerfile: tools/MockPim/Dockerfile
+    ports:
+      - "5185:8080"
+
+  bakery-api:
+    build:
+      context: .
+      dockerfile: src/Bakery.Api/Dockerfile
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      coin-api:
+        condition: service_started
+      mock-pim:
+        condition: service_started
+    environment:
+      # Double underscores map to nested config keys: Database__Provider -> Database:Provider
+      Database__Provider: SqlServer
+      Database__MigrateOnStartup: "true"
+      ConnectionStrings__Bakery: "Server=sqlserver,1433;Database=Bakery;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+      ApiDocs__Enabled: "true"
+      Services__Coin__BaseUrl: http://coin-api:8080
+      Pim__BaseUrl: http://mock-pim:8080
+      Pim__ClientSecret: local-dev-secret
+      Dam__BaseUrl: http://mock-pim:8080
+      Dam__ApiKey: local-dam-key
+    ports:
+      - "5158:8080"
+
+volumes:
+  sqlserver-data:

@@ -8,11 +8,11 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
-namespace Bakery.Infrastructure.Data.Migrations
+namespace Bakery.Migrations.Sqlite.Migrations
 {
     [DbContext(typeof(BakeryDbContext))]
-    [Migration("20261208011539_AddOrders")]
-    partial class AddOrders
+    [Migration("20261208012712_AddPimSync")]
+    partial class AddPimSync
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -26,8 +26,19 @@ namespace Bakery.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<decimal?>("AmountTendered")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("ChangeGiven")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("TEXT");
+
                     b.Property<decimal>("DiscountTotal")
                         .HasPrecision(10, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("PaidAt")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset>("PlacedAt")
@@ -101,6 +112,9 @@ namespace Bakery.Infrastructure.Data.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -127,6 +141,7 @@ namespace Bakery.Infrastructure.Data.Migrations
                         {
                             Id = 1,
                             Description = "Fresh-baked loaf.",
+                            IsActive = true,
                             Name = "Bread Loaf",
                             Sku = "BREAD-LOAF",
                             UnitPrice = 5.00m
@@ -135,10 +150,67 @@ namespace Bakery.Infrastructure.Data.Migrations
                         {
                             Id = 2,
                             Description = "Seasonal fruit pastry.",
+                            IsActive = true,
                             Name = "Fruit Pastry",
                             Sku = "FRUIT-PASTRY",
                             UnitPrice = 2.00m
                         });
+                });
+
+            modelBuilder.Entity("Bakery.Infrastructure.Pim.SyncRun", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset?>("ChangesSince")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Created")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Deactivated")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Failed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsFullSync")
+                        .HasColumnType("INTEGER");
+
+                    b.PrimitiveCollection<string>("Issues")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Skipped")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Unchanged")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Updated")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("SyncRuns");
                 });
 
             modelBuilder.Entity("Bakery.Core.Orders.OrderLine", b =>

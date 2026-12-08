@@ -1,0 +1,12 @@
+# Keep the Docker build context small and free of local artifacts.
+**/bin/
+**/obj/
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/TestResults/
+.git/
+.vs/
+.idea/
+tests/
+infra/

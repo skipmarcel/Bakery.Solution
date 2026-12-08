@@ -9,3 +9,6 @@ TestResults/
 *.db
 *.db-shm
 *.db-wal
+
+# Local secrets for docker compose
+.env

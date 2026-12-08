@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
-namespace Bakery.Infrastructure.Data.Migrations
+namespace Bakery.Migrations.Sqlite.Migrations
 {
     [DbContext(typeof(BakeryDbContext))]
     partial class BakeryDbContextModelSnapshot : ModelSnapshot

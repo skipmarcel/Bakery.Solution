@@ -12,12 +12,15 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.15" />
     <PackageReference Include="Scalar.AspNetCore" Version="3.4.3" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Bakery.Core\Bakery.Core.csproj" />
     <ProjectReference Include="..\Bakery.Infrastructure\Bakery.Infrastructure.csproj" />
+    <ProjectReference Include="..\Bakery.Migrations.Sqlite\Bakery.Migrations.Sqlite.csproj" />
+    <ProjectReference Include="..\Bakery.Migrations.SqlServer\Bakery.Migrations.SqlServer.csproj" />
   </ItemGroup>
 
 </Project>

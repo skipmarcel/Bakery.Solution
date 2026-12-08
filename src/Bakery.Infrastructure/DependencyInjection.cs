@@ -26,7 +26,29 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("Bakery")
             ?? throw new InvalidOperationException("Connection string 'Bakery' is missing from configuration.");
 
-        services.AddDbContext<BakeryDbContext>(options => options.UseSqlite(connectionString));
+        // Database:Provider picks the engine. Each provider keeps its migrations in its own
+        // project, because migration code is specific to one database's SQL dialect.
+        var provider = configuration["Database:Provider"] ?? "Sqlite";
+        services.AddDbContext<BakeryDbContext>(options =>
+        {
+            switch (provider)
+            {
+                case "Sqlite":
+                    options.UseSqlite(connectionString, sql => sql.MigrationsAssembly("Bakery.Migrations.Sqlite"));
+                    break;
+                case "SqlServer":
+                    options.UseSqlServer(connectionString, sql =>
+                    {
+                        sql.MigrationsAssembly("Bakery.Migrations.SqlServer");
+                        // Cloud databases have brief outages, and Azure SQL's free tier pauses when idle:
+                        // retry transient connection errors instead of failing the request.
+                        sql.EnableRetryOnFailure(maxRetryCount: 6, maxRetryDelay: TimeSpan.FromSeconds(30), errorNumbersToAdd: null);
+                    });
+                    break;
+                default:
+                    throw new InvalidOperationException($"Unknown Database:Provider '{provider}'. Use 'Sqlite' or 'SqlServer'.");
+            }
+        });
         services.AddScoped<IProductCatalog, EfProductCatalog>();
 
         // ---- Pricing ----

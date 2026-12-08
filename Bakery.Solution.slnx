@@ -3,6 +3,8 @@
     <Project Path="src/Bakery.Api/Bakery.Api.csproj" />
     <Project Path="src/Bakery.Core/Bakery.Core.csproj" />
     <Project Path="src/Bakery.Infrastructure/Bakery.Infrastructure.csproj" />
+    <Project Path="src/Bakery.Migrations.Sqlite/Bakery.Migrations.Sqlite.csproj" />
+    <Project Path="src/Bakery.Migrations.SqlServer/Bakery.Migrations.SqlServer.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Bakery.Tests/Bakery.Tests.csproj" />
