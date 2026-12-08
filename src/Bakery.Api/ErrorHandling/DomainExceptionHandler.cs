@@ -42,8 +42,17 @@ public class DomainExceptionHandler(IProblemDetailsService problemDetails, ILogg
             {
                 Status = mapped.Value.status,
                 Title = mapped.Value.title,
-                Detail = exception.Message,
+                Detail = ClientMessage(exception),
             },
         });
     }
+
+    /// <summary>
+    /// ArgumentException appends " (Parameter 'x')" to its message: useful in logs,
+    /// noise in an API response. Strip it for clients.
+    /// </summary>
+    private static string ClientMessage(Exception exception) =>
+        exception is ArgumentException { ParamName: { } param } argument
+            ? argument.Message.Replace($" (Parameter '{param}')", string.Empty)
+            : exception.Message;
 }

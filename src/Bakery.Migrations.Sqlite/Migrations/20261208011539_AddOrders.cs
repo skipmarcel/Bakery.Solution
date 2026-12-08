@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Bakery.Infrastructure.Data.Migrations
+namespace Bakery.Migrations.Sqlite.Migrations
 {
     /// <inheritdoc />
     public partial class AddOrders : Migration

@@ -30,7 +30,9 @@ public sealed class ProductSyncServiceTests : IDisposable
     public void Dispose() => _connection.Dispose();
 
     private BakeryDbContext NewDb() =>
-        new(new DbContextOptionsBuilder<BakeryDbContext>().UseSqlite(_connection).Options);
+        new(new DbContextOptionsBuilder<BakeryDbContext>()
+            .UseSqlite(_connection, sql => sql.MigrationsAssembly("Bakery.Migrations.Sqlite"))
+            .Options);
 
     private async Task<SyncRun> SyncAsync(bool full = true, SyncGate? gate = null)
     {

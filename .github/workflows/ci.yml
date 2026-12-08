@@ -1,0 +1,77 @@
+name: CI/CD
+
+# Every push and pull request: build and test.
+# Pushes to main also: build Docker images -> GitHub Container Registry -> deploy to Azure Container Apps.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write   # push images to ghcr.io
+  id-token: write   # sign in to Azure with OpenID Connect (no stored passwords)
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test --configuration Release
+
+  images:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - image: bakery-api
+            dockerfile: src/Bakery.Api/Dockerfile
+          - image: mock-pim
+            dockerfile: tools/MockPim/Dockerfile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          # Tag with the commit SHA (exactly what's deployed) and "latest".
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:latest
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  deploy:
+    needs: images
+    # Skipped until the Azure connection is configured (see infra/README.md).
+    if: vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy new images to Azure Container Apps
+        run: |
+          for app in bakery-api mock-pim; do
+            az containerapp update \
+              --name "$app" \
+              --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+              --image "ghcr.io/${{ github.repository_owner }}/$app:${{ github.sha }}" \
+              --output none
+            echo "Deployed $app"
+          done

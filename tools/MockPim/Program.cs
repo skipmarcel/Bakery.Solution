@@ -141,6 +141,7 @@ app.MapGet("/dam/v1/assets/{code}", (HttpRequest request, string code) =>
 });
 
 app.MapGet("/", () => "Mock PIM/DAM is running. See README for endpoints.");
+app.MapGet("/health", () => "Healthy");
 
 app.Run();
 
