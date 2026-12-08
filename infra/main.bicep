@@ -10,6 +10,9 @@
 @description('Azure region for all resources.')
 param location string = resourceGroup().location
 
+@description('Region for the SQL server and database. Defaults to the main region; set it separately when that region isn\'t accepting new SQL servers (common for free-trial subscriptions).')
+param sqlLocation string = location
+
 @description('Owner of the GitHub Container Registry images (ghcr.io/<owner>/...).')
 param imageOwner string = 'skipmarcel'
 
@@ -23,9 +26,14 @@ param sqlAdminLogin string = 'bakeryadmin'
 @secure()
 param sqlAdminPassword string
 
+@description('Admin API key (X-Api-Key header) for product changes and PIM sync. Passed in at deploy time.')
+@secure()
+param adminApiKey string
+
 // Names: SQL server names must be globally unique, so add a short hash of the resource group.
 var suffix = uniqueString(resourceGroup().id)
-var sqlServerName = 'bakery-sql-${suffix}'
+// The SQL server's region is part of its hash: a failed create can reserve a name in one region for a while.
+var sqlServerName = 'bakery-sql-${uniqueString(resourceGroup().id, sqlLocation)}'
 var databaseName = 'bakery'
 
 // ---------------- Logging ----------------
@@ -59,7 +67,7 @@ resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
 
 resource sqlServer 'Microsoft.Sql/servers@2023-08-01' = {
   name: sqlServerName
-  location: location
+  location: sqlLocation
   properties: {
     administratorLogin: sqlAdminLogin
     administratorLoginPassword: sqlAdminPassword
@@ -81,7 +89,7 @@ resource allowAzureServices 'Microsoft.Sql/servers/firewallRules@2023-08-01' = {
 resource database 'Microsoft.Sql/servers/databases@2023-08-01' = {
   parent: sqlServer
   name: databaseName
-  location: location
+  location: sqlLocation
   sku: {
     name: 'GP_S_Gen5_2'   // serverless General Purpose: the SKU the free offer uses
     tier: 'GeneralPurpose'
@@ -168,6 +176,7 @@ resource bakeryApi 'Microsoft.App/containerApps@2024-03-01' = {
       }
       secrets: [
         { name: 'sql-connection-string', value: sqlConnectionString }
+        { name: 'admin-api-key', value: adminApiKey }
       ]
     }
     template: {
@@ -181,6 +190,7 @@ resource bakeryApi 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'Database__MigrateOnStartup', value: 'true' }
             { name: 'ConnectionStrings__Bakery', secretRef: 'sql-connection-string' }
             { name: 'ApiDocs__Enabled', value: 'true' }
+            { name: 'AdminApi__Key', secretRef: 'admin-api-key' }
             { name: 'ASPNETCORE_FORWARDEDHEADERS_ENABLED', value: 'true' } // trust Azure's HTTPS front end
             { name: 'Services__Coin__BaseUrl', value: 'http://coin-api' }
             { name: 'Pim__BaseUrl', value: 'http://mock-pim' }

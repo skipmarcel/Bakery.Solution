@@ -18,14 +18,16 @@ Requires the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli
 
 ```bash
 az login
-az group create --name bakery-demo --location eastus
+az group create --name bakery-demo --location eastus2
 
 az deployment group create \
   --resource-group bakery-demo \
   --template-file infra/main.bicep \
-  --parameters sqlAdminPassword='<strong password>' \
+  --parameters sqlAdminPassword='<strong password>' adminApiKey='<random key>' sqlLocation=centralus \
   --query properties.outputs.bakeryApiUrl.value -o tsv
 ```
+
+**`sqlLocation`:** Azure sometimes stops accepting new SQL servers in busy regions, especially for free-trial subscriptions. The error is `RegionDoesNotAllowProvisioning`. The live demo runs its apps in East US 2 and its database in Central US for this reason. Leave `sqlLocation` out to keep everything in one region.
 
 The command prints the public URL. Open `<url>/scalar` for the interactive API docs, then run `POST /api/admin/pim-sync?full=true` to load the catalog.
 
@@ -41,12 +43,13 @@ az ad sp create --id "$APP"
 az role assignment create --assignee "$APP" --role Contributor \
   --scope "/subscriptions/$SUB/resourceGroups/bakery-demo"
 
-# Trust pushes to main's "production" environment in each repo.
+# Trust each repo's "production" environment. Note the braces in ${repo}: without them,
+# zsh (the macOS default shell) reads "$repo:e..." as a modifier and mangles the subject.
 for repo in Bakery.Solution Coin.Solution; do
   az ad app federated-credential create --id "$APP" --parameters "{
-    \"name\": \"$repo-production\",
+    \"name\": \"${repo%%.*}-production\",
     \"issuer\": \"https://token.actions.githubusercontent.com\",
-    \"subject\": \"repo:skipmarcel/$repo:environment:production\",
+    \"subject\": \"repo:skipmarcel/${repo}:environment:production\",
     \"audiences\": [\"api://AzureADTokenExchange\"]
   }"
   gh variable set AZURE_CLIENT_ID       --repo skipmarcel/$repo --body "$APP"
@@ -55,6 +58,8 @@ for repo in Bakery.Solution Coin.Solution; do
   gh variable set AZURE_RESOURCE_GROUP  --repo skipmarcel/$repo --body bakery-demo
 done
 ```
+
+Finally, in each repo's **Settings → Environments**, create `production` and limit it to the `main` branch. Azure only trusts tokens for that environment, so no other branch can deploy.
 
 After that, every merge to `main` builds new images and rolls them out automatically.
 

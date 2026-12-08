@@ -58,6 +58,7 @@ services:
       Database__MigrateOnStartup: "true"
       ConnectionStrings__Bakery: "Server=sqlserver,1433;Database=Bakery;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
       ApiDocs__Enabled: "true"
+      AdminApi__Key: ${ADMIN_API_KEY:-local-admin-key}
       Services__Coin__BaseUrl: http://coin-api:8080
       Pim__BaseUrl: http://mock-pim:8080
       Pim__ClientSecret: local-dev-secret

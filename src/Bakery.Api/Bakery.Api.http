@@ -3,6 +3,8 @@
 # Start Bakery.Api first; payments also need Coin.Api, and PIM sync needs tools/MockPim.
 
 @bakery = http://localhost:5158
+# Admin key for product changes and PIM sync (the local development value).
+@adminKey = local-admin-key
 
 ### ---------- Products ----------
 
@@ -13,18 +15,21 @@ GET {{bakery}}/api/products/BREAD-LOAF
 
 ###
 POST {{bakery}}/api/products
+X-Api-Key: {{adminKey}}
 Content-Type: application/json
 
 { "sku": "SOURDOUGH", "name": "Sourdough Boule", "unitPrice": 8.00 }
 
 ###
 PUT {{bakery}}/api/products/SOURDOUGH
+X-Api-Key: {{adminKey}}
 Content-Type: application/json
 
 { "sku": "SOURDOUGH", "name": "Sourdough Boule", "unitPrice": 8.50, "description": "24-hour ferment" }
 
 ###
 DELETE {{bakery}}/api/products/SOURDOUGH
+X-Api-Key: {{adminKey}}
 
 ### ---------- Orders ----------
 
@@ -54,10 +59,13 @@ Content-Type: application/json
 
 # Full import of every product.
 POST {{bakery}}/api/admin/pim-sync?full=true
+X-Api-Key: {{adminKey}}
 
 ###
 # Only products changed since the last successful sync.
 POST {{bakery}}/api/admin/pim-sync
+X-Api-Key: {{adminKey}}
 
 ###
 GET {{bakery}}/api/admin/pim-sync/runs
+X-Api-Key: {{adminKey}}
