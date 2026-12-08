@@ -12,6 +12,9 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.Subtotal).HasPrecision(10, 2);
         builder.Property(o => o.DiscountTotal).HasPrecision(10, 2);
         builder.Property(o => o.Total).HasPrecision(10, 2);
+        builder.Property(o => o.AmountTendered).HasPrecision(10, 2);
+        builder.Property(o => o.ChangeGiven).HasPrecision(10, 2);
+        builder.Ignore(o => o.IsPaid); // calculated from PaidAt, not stored
 
         // One order has many lines. Deleting an order deletes its lines.
         builder.HasMany(o => o.Lines)

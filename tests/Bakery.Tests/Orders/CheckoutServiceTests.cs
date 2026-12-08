@@ -73,4 +73,33 @@ public class CheckoutServiceTests
         Assert.AreEqual(10.00m, order.Total);
         Assert.AreEqual(5.00m, order.Lines.Single().Discount);
     }
+
+    private static Order TenDollarOrder() =>
+        Order.FromQuote(new PriceQuote([new PricedLine(new LineItem("BREAD-LOAF", "Bread Loaf", 5.00m, 2), [])]), DateTimeOffset.UnixEpoch);
+
+    [TestMethod]
+    public void MarkPaid_RecordsPayment()
+    {
+        var order = TenDollarOrder();
+
+        order.MarkPaid(amountTendered: 20.00m, changeGiven: 10.00m, DateTimeOffset.UnixEpoch);
+
+        Assert.IsTrue(order.IsPaid);
+        Assert.AreEqual(10.00m, order.ChangeGiven);
+    }
+
+    [TestMethod]
+    public void MarkPaid_Twice_IsRejected()
+    {
+        var order = TenDollarOrder();
+        order.MarkPaid(10.00m, 0m, DateTimeOffset.UnixEpoch);
+
+        Assert.ThrowsExactly<OrderAlreadyPaidException>(() => order.MarkPaid(10.00m, 0m, DateTimeOffset.UnixEpoch));
+    }
+
+    [TestMethod]
+    public void MarkPaid_Underpayment_IsRejected()
+    {
+        Assert.ThrowsExactly<ArgumentException>(() => TenDollarOrder().MarkPaid(5.00m, 0m, DateTimeOffset.UnixEpoch));
+    }
 }

@@ -28,12 +28,22 @@ public record QuoteResponse(IReadOnlyList<QuoteLineResponse> Lines, decimal Subt
         q.Subtotal, q.DiscountTotal, q.Total);
 }
 
+public record PaymentRequest([Range(0.01, 1_000_000)] decimal AmountTendered);
+
+public record ChangeItemResponse(string Denomination, int Count);
+
+public record PaymentResponse(int OrderId, decimal Total, decimal AmountTendered, decimal Change, IReadOnlyList<ChangeItemResponse> ChangeBreakdown);
+
 public record OrderLineResponse(string Sku, string ProductName, decimal UnitPrice, int Quantity, decimal Discount, decimal LineTotal);
 
-public record OrderResponse(int Id, DateTimeOffset PlacedAt, IReadOnlyList<OrderLineResponse> Lines, decimal Subtotal, decimal DiscountTotal, decimal Total)
+public record OrderResponse(
+    int Id, DateTimeOffset PlacedAt, IReadOnlyList<OrderLineResponse> Lines,
+    decimal Subtotal, decimal DiscountTotal, decimal Total,
+    bool IsPaid, DateTimeOffset? PaidAt, decimal? AmountTendered, decimal? ChangeGiven)
 {
     public static OrderResponse From(Order o) => new(
         o.Id, o.PlacedAt,
         o.Lines.Select(l => new OrderLineResponse(l.Sku, l.ProductName, l.UnitPrice, l.Quantity, l.Discount, l.LineTotal)).ToList(),
-        o.Subtotal, o.DiscountTotal, o.Total);
+        o.Subtotal, o.DiscountTotal, o.Total,
+        o.IsPaid, o.PaidAt, o.AmountTendered, o.ChangeGiven);
 }

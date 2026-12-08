@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Bakery.Core.Orders;
+using Bakery.Core.Payments;
+using Bakery.Infrastructure.Coin;
 using Bakery.Core.Pricing;
 using Bakery.Core.Products;
 using Bakery.Infrastructure.Data;
@@ -43,6 +45,21 @@ public static class DependencyInjection
         // Scoped: one per HTTP request, because it uses the (scoped) DbContext through IProductCatalog.
         services.AddScoped<CheckoutService>();
         services.AddSingleton(TimeProvider.System);
+
+        // ---- Coin change-making service (HTTP) ----
+        services.AddOptions<CoinOptions>()
+            .Bind(configuration.GetSection(CoinOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddHttpClient<IChangeService, CoinApiClient>((sp, http) =>
+            {
+                var baseUrl = sp.GetRequiredService<IOptions<CoinOptions>>().Value.BaseUrl;
+                http.BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/");
+            })
+            // Retries with backoff, per-attempt and total timeouts, and a circuit breaker.
+            // Retrying this POST is safe because calculating change has no side effects.
+            .AddStandardResilienceHandler();
 
         return services;
     }

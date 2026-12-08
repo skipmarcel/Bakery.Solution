@@ -16,6 +16,11 @@ public class Order
     public decimal DiscountTotal { get; private set; }
     public decimal Total { get; private set; }
 
+    public DateTimeOffset? PaidAt { get; private set; }
+    public decimal? AmountTendered { get; private set; }
+    public decimal? ChangeGiven { get; private set; }
+    public bool IsPaid => PaidAt is not null;
+
     /// <summary>Read-only view: lines can only be added through the factory below.</summary>
     public IReadOnlyList<OrderLine> Lines => _lines;
 
@@ -48,7 +53,24 @@ public class Order
 
         return order;
     }
+
+    /// <summary>Records a cash payment. An order can only be paid once, and in full.</summary>
+    public void MarkPaid(decimal amountTendered, decimal changeGiven, DateTimeOffset paidAt)
+    {
+        if (IsPaid)
+            throw new OrderAlreadyPaidException(Id);
+        if (amountTendered < Total)
+            throw new ArgumentException($"Amount tendered ({amountTendered:C}) is less than the order total ({Total:C}).", nameof(amountTendered));
+        if (amountTendered - changeGiven != Total)
+            throw new ArgumentException("Change does not match the amount tendered minus the order total.", nameof(changeGiven));
+
+        AmountTendered = amountTendered;
+        ChangeGiven = changeGiven;
+        PaidAt = paidAt;
+    }
 }
+
+public class OrderAlreadyPaidException(int orderId) : InvalidOperationException($"Order {orderId} has already been paid.");
 
 public class OrderLine
 {

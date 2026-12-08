@@ -1,5 +1,6 @@
 using Bakery.Api.Contracts;
 using Bakery.Core.Orders;
+using Bakery.Core.Payments;
 using Bakery.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +27,26 @@ public class OrdersController(CheckoutService checkout, BakeryDbContext db, Time
         await db.SaveChangesAsync(ct);
 
         return CreatedAtAction(nameof(GetById), new { id = order.Id }, OrderResponse.From(order));
+    }
+
+    /// <summary>
+    /// Takes a cash payment: asks the Coin service for the change breakdown, then
+    /// marks the order paid. The order is only saved if the Coin call succeeds.
+    /// </summary>
+    [HttpPost("{id:int}/payments")]
+    public async Task<ActionResult<PaymentResponse>> Pay(int id, PaymentRequest request, [FromServices] IChangeService changeService, CancellationToken ct)
+    {
+        var order = await db.Orders.FirstOrDefaultAsync(o => o.Id == id, ct);
+        if (order is null) return NotFound();
+        if (order.IsPaid) throw new OrderAlreadyPaidException(order.Id);
+
+        var change = await changeService.GetChangeAsync(order.Total, request.AmountTendered, ct);
+
+        order.MarkPaid(request.AmountTendered, change.Change, clock.GetUtcNow());
+        await db.SaveChangesAsync(ct);
+
+        return new PaymentResponse(order.Id, order.Total, request.AmountTendered, change.Change,
+            change.Items.Select(i => new ChangeItemResponse(i.Denomination, i.Count)).ToList());
     }
 
     [HttpGet("{id:int}")]
