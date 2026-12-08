@@ -12,3 +12,7 @@ TestResults/
 
 # Local secrets for docker compose
 .env
+
+# A common global ignore rule, *.sqlite, matches this folder name on case-insensitive
+# file systems (macOS). Re-include it: it's code, not a database file.
+!Bakery.Migrations.Sqlite/
